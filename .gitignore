@@ -1,0 +1,6 @@
+# fastMRI data, slice lists and results never go to GitHub (data agreement)
+data/
+results/
+*.h5
+*.npy
+__pycache__/
