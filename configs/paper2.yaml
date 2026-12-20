@@ -1,0 +1,38 @@
+# Paper 2 (ABID, IEEE IDCCSF 2027): lesion slices, both tracks, one launch.
+# Run from the mirovia-lesion folder with MIROVIA_WEIGHTS and DDS_DIR pointing at mirovia-bench
+# (scripts/run_paper2.sh does this). Energy protocol as in Paper 1.
+
+run_name: paper2
+seed: 2026
+repeats: 3
+energy_subset: 5          # first 5 slices measured three times
+idle_seconds: 30
+warmup_runs: 1
+warmup_steps: 5
+min_region_seconds: 5
+save_recon_slices: 1000   # keep every reconstruction: lesion metrics need them (stay on the DGX)
+
+tracks:
+  multicoil:
+    slice_list: data/lesion_slices_multicoil.json     # from scripts/prepare_lesion_slices.py
+    accelerations: [[4, 0.08], [8, 0.04]]
+    methods:
+      zero_filled_mc: {}
+      varnet_mc:
+        precisions: [fp32]
+      dds_mc:
+        grid: [[20, fp32], [50, fp32], [100, fp32], [200, fp32], [500, fp32], [50, fp16]]
+      # ABID's cheap samples: dds_mc at 50 steps FP16 is sample 0; these are samples 1 and 2
+      dds_mc_s1: {base: dds_mc, seed_offset: 1, grid: [[50, fp16]]}
+      dds_mc_s2: {base: dds_mc, seed_offset: 2, grid: [[50, fp16]]}
+  singlecoil:
+    slice_list: data/lesion_slices_singlecoil.json
+    accelerations: [[4, 0.08], [8, 0.04]]
+    methods:
+      zero_filled_sc: {}
+      unet_sc:
+        precisions: [fp32]
+      dds_sc:
+        grid: [[20, fp32], [50, fp32], [100, fp32], [200, fp32], [500, fp32], [50, fp16]]
+      dds_sc_s1: {base: dds_sc, seed_offset: 1, grid: [[50, fp16]]}
+      dds_sc_s2: {base: dds_sc, seed_offset: 2, grid: [[50, fp16]]}
