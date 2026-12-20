@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Paper 2 end to end on the DGX, results to the phone:
-#   1. choose lesion slices + box check (if not done)   2. wait for >= N free GPUs
+#   1. choose lesion slices + box check (if not done)   2. wait for >= N free GPUs (uses all free ones)
 #   3. run configs/paper2.yaml on exactly those GPUs     4. send the summary table by ntfy
+#   5. lesion-box metrics + ABID evaluation (CPU)          6. send them by ntfy
 #   bash scripts/run_paper2.sh <ntfy-topic> [min_free_gpus]        (inside tmux)
 # Run the GPU guard next to it:  bash ../mirovia-bench/scripts/guard_gpus.sh <topic> run_paper2.log
 set -uo pipefail
 TOPIC=${1:?usage: run_paper2.sh <ntfy-topic> [min_free_gpus]}
-MIN_FREE=${2:-2}
+MIN_FREE=${2:-1}
 cd "$(dirname "$0")/.."
 # shellcheck disable=SC1091
 source "${MIROVIA_ENV:-/raid/abid-dataset/envs/mirovia}/bin/activate"
@@ -55,4 +56,12 @@ print(f"rows ok {int((rows.status=='ok').sum())}, errors {int((rows.status=='err
 PY
 split -b 3400 -d results/paper2_compact.csv results/p2chunk_
 for f in results/p2chunk_*; do send_file "MIROVIA paper 2 results ($(basename "$f"))" "$f"; done
-log "all done: results/paper2_summary/ (lesion metrics come next, after the box check)"
+log "lesion analysis"
+if python scripts/analyze_paper2.py > results/paper2_lesion.txt 2> results/paper2_lesion.err; then
+  split -b 3400 -d results/paper2_lesion.txt results/p2lesion_
+  for f in results/p2lesion_*; do send_file "MIROVIA paper 2 lesion+ABID ($(basename "$f"))" "$f"; done
+else
+  tail -15 results/paper2_lesion.err > results/p2lesion_fail.txt
+  send_file "MIROVIA paper 2 lesion analysis FAILED" results/p2lesion_fail.txt
+fi
+log "all done: results/paper2_summary/ and results/paper2_lesion/"
